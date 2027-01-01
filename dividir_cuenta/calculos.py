@@ -12,6 +12,7 @@ _MONTO_DECIMAL_PUNTO = re.compile(r"[0-9]+\.([0-9]{1,2})\Z")
 _MONTO_DECIMAL_COMA = re.compile(
     r"((?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)),([0-9]{1,2})\Z"
 )
+PORCENTAJE_PROPINA_PREDETERMINADO = 10
 
 
 def parsear_monto(texto: str) -> int:
@@ -91,6 +92,24 @@ def dividir_cuenta(total_centavos: int, personas: Iterable[str]) -> dict[str, in
         for indice in range(cantidad_personas)
     ]
     return dict(zip(nombres, pagos, strict=True))
+
+
+def calcular_propina_porcentaje(total_centavos: int, porcentaje: int) -> int:
+    """Calcula una propina porcentual en centavos, redondeada mitad arriba.
+
+    El porcentaje debe ser un entero entre 1 y 100. La operación usa
+    aritmética entera: los medios centavos se redondean hacia arriba.
+    """
+    if isinstance(total_centavos, bool) or not isinstance(total_centavos, int):
+        raise ValueError("el total debe ser un entero de centavos")
+    if total_centavos < 0:
+        raise ValueError("el total no puede ser negativo")
+    if isinstance(porcentaje, bool) or not isinstance(porcentaje, int):
+        raise ValueError("el porcentaje de propina debe ser un número entero")
+    if not 1 <= porcentaje <= 100:
+        raise ValueError("el porcentaje de propina debe estar entre 1 y 100")
+
+    return (total_centavos * porcentaje + 50) // 100
 
 
 def formatear_pesos(monto_centavos: int) -> str:

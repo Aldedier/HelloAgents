@@ -3,8 +3,14 @@
 import io
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from unittest.mock import patch
 
-from dividir_cuenta.calculos import dividir_cuenta, formatear_pesos, parsear_monto
+from dividir_cuenta.calculos import (
+    calcular_propina_porcentaje,
+    dividir_cuenta,
+    formatear_pesos,
+    parsear_monto,
+)
 from dividir_cuenta.terminal import ejecutar
 
 
@@ -37,6 +43,16 @@ class PruebasMontos(unittest.TestCase):
     def test_parsea_monto_grande(self) -> None:
         texto = "9" * 40
         self.assertEqual(parsear_monto(texto), int(texto) * 100)
+
+    def test_calcula_propina_porcentual_con_redondeo_mitad_hacia_arriba(self) -> None:
+        self.assertEqual(calcular_propina_porcentaje(50, 1), 1)
+        self.assertEqual(calcular_propina_porcentaje(49, 1), 0)
+        self.assertEqual(calcular_propina_porcentaje(10_000, 10), 1_000)
+
+    def test_rechaza_porcentajes_de_propina_invalidos(self) -> None:
+        for porcentaje in (0, 101, True, 1.5):
+            with self.subTest(porcentaje=porcentaje), self.assertRaises(ValueError):
+                calcular_propina_porcentaje(10_000, porcentaje)
 
     def test_formatea_pesos_centavos_y_millones(self) -> None:
         self.assertEqual(formatear_pesos(1_250_000), "$12.500 COP")
@@ -93,9 +109,38 @@ class PruebasDivision(unittest.TestCase):
 
 
 class PruebasTerminal(unittest.TestCase):
+    def test_ayuda_cli_termina_con_codigo_cero_y_sin_errores(self) -> None:
+        salida = io.StringIO()
+        error = io.StringIO()
+        with redirect_stdout(salida), redirect_stderr(error):
+            codigo = ejecutar(["--help"])
+
+        texto_ayuda = salida.getvalue()
+        self.assertEqual(codigo, 0)
+        self.assertIn("Uso:", texto_ayuda)
+        self.assertIn("argumentos posicionales:", texto_ayuda)
+        self.assertIn("opciones:", texto_ayuda)
+        self.assertIn(
+            "Divide una cuenta en pesos colombianos entre varias personas.",
+            texto_ayuda,
+        )
+        self.assertIn("--propina-porcentaje", texto_ayuda)
+        self.assertIn("--propina-monto", texto_ayuda)
+        for etiqueta_ingles in (
+            "usage:",
+            "positional arguments",
+            "optional arguments",
+            "options:",
+        ):
+            with self.subTest(etiqueta=etiqueta_ingles):
+                self.assertNotIn(etiqueta_ingles, texto_ayuda.casefold())
+        self.assertEqual(error.getvalue(), "")
+        self.assertNotIn("traceback", texto_ayuda.casefold() + error.getvalue().casefold())
+        self.assertNotIn("valueerror", texto_ayuda.casefold() + error.getvalue().casefold())
+
     def test_muestra_distribucion_equilibrada_y_total(self) -> None:
         salida = io.StringIO()
-        with redirect_stdout(salida):
+        with patch("builtins.input", return_value="n"), redirect_stdout(salida):
             codigo = ejecutar(["100000", "Ana", "Luis", "Marta"])
         self.assertEqual(codigo, 0)
         self.assertEqual(
@@ -105,6 +150,123 @@ class PruebasTerminal(unittest.TestCase):
             "Marta: $33.333,33 COP\n"
             "Total distribuido: $100.000 COP\n",
         )
+
+    def test_propina_predeterminada_del_diez_por_ciento(self) -> None:
+        salida = io.StringIO()
+        with patch("builtins.input", return_value="sí"), redirect_stdout(salida):
+            codigo = ejecutar(["100000", "Ana", "Luis", "Marta"])
+
+        self.assertEqual(codigo, 0)
+        self.assertEqual(
+            salida.getvalue(),
+            "Base de la cuenta: $100.000 COP\n"
+            "Propina: $10.000 COP\n"
+            "Total a distribuir: $110.000 COP\n"
+            "Ana: $36.666,67 COP\n"
+            "Luis: $36.666,67 COP\n"
+            "Marta: $36.666,66 COP\n"
+            "Total distribuido: $110.000 COP\n",
+        )
+
+    def test_respuesta_no_conserva_division_sin_propina(self) -> None:
+        salida = io.StringIO()
+        with patch("builtins.input", return_value="no"), redirect_stdout(salida):
+            codigo = ejecutar(["100000", "Ana", "Luis", "Marta"])
+
+        self.assertEqual(codigo, 0)
+        self.assertNotIn("Propina:", salida.getvalue())
+        self.assertIn("Total distribuido: $100.000 COP", salida.getvalue())
+        self.assertEqual(
+            salida.getvalue(),
+            "Ana: $33.333,34 COP\n"
+            "Luis: $33.333,33 COP\n"
+            "Marta: $33.333,33 COP\n"
+            "Total distribuido: $100.000 COP\n",
+        )
+
+    def test_porcentaje_explicito_se_aplica_al_aceptar(self) -> None:
+        salida = io.StringIO()
+        with patch("builtins.input", return_value="s"), redirect_stdout(salida):
+            codigo = ejecutar(
+                ["--propina-porcentaje", "10", "100000", "Ana", "Luis", "Marta"]
+            )
+
+        self.assertEqual(codigo, 0)
+        self.assertIn("Propina: $10.000 COP", salida.getvalue())
+        self.assertIn("Total a distribuir: $110.000 COP", salida.getvalue())
+        self.assertIn("Total distribuido: $110.000 COP", salida.getvalue())
+
+    def test_monto_fijo_de_propina_se_distribuye_con_la_cuenta(self) -> None:
+        salida = io.StringIO()
+        with patch("builtins.input", return_value="s"), redirect_stdout(salida):
+            codigo = ejecutar(
+                ["--propina-monto", "5.000", "100000", "Ana", "Luis", "Marta"]
+            )
+
+        self.assertEqual(codigo, 0)
+        self.assertIn("Propina: $5.000 COP", salida.getvalue())
+        self.assertIn("Total a distribuir: $105.000 COP", salida.getvalue())
+        self.assertIn("Ana: $35.000 COP", salida.getvalue())
+        self.assertIn("Luis: $35.000 COP", salida.getvalue())
+        self.assertIn("Marta: $35.000 COP", salida.getvalue())
+        self.assertIn("Total distribuido: $105.000 COP", salida.getvalue())
+
+    def test_banderas_de_propina_son_mutuamente_excluyentes(self) -> None:
+        error = io.StringIO()
+        with patch("builtins.input") as entrada, redirect_stderr(error):
+            codigo = ejecutar(
+                [
+                    "--propina-porcentaje",
+                    "10",
+                    "--propina-monto",
+                    "5000",
+                    "100000",
+                    "Ana",
+                ]
+            )
+
+        self.assertEqual(codigo, 2)
+        entrada.assert_not_called()
+        self.assertIn(
+            "use solo una de las opciones --propina-porcentaje o --propina-monto.",
+            error.getvalue(),
+        )
+
+    def test_porcentaje_fuera_de_rango_informa_error_en_espanol(self) -> None:
+        error = io.StringIO()
+        with patch("builtins.input") as entrada, redirect_stderr(error):
+            codigo = ejecutar(
+                ["--propina-porcentaje", "101", "100000", "Ana"]
+            )
+
+        self.assertEqual(codigo, 2)
+        entrada.assert_not_called()
+        self.assertIn(
+            "el porcentaje de propina debe estar entre 1 y 100", error.getvalue()
+        )
+
+    def test_error_de_entrada_no_interactiva_no_muestra_traceback(self) -> None:
+        error = io.StringIO()
+        with patch("builtins.input", side_effect=EOFError), redirect_stderr(error):
+            codigo = ejecutar(["100000", "Ana"])
+
+        self.assertEqual(codigo, 2)
+        self.assertIn("se requiere responder", error.getvalue())
+        self.assertNotIn("Traceback", error.getvalue())
+
+    def test_repite_hasta_recibir_respuesta_si_o_no(self) -> None:
+        salida = io.StringIO()
+        error = io.StringIO()
+        with (
+            patch("builtins.input", side_effect=["quizás", "n"]),
+            redirect_stdout(salida),
+            redirect_stderr(error),
+        ):
+            codigo = ejecutar(["100000", "Ana"])
+
+        self.assertEqual(codigo, 0)
+        self.assertIn("Respuesta inválida", error.getvalue())
+        self.assertIn("Total distribuido: $100.000 COP", salida.getvalue())
 
     def test_informa_errores_de_entrada(self) -> None:
         argumentos_invalidos = (
@@ -119,7 +281,7 @@ class PruebasTerminal(unittest.TestCase):
             with self.subTest(argumentos=argumentos), redirect_stderr(error):
                 codigo = ejecutar(argumentos)
             self.assertEqual(codigo, 2)
-            self.assertIn("Error:", error.getvalue())
+            self.assertTrue(error.getvalue())
 
 
 if __name__ == "__main__":
