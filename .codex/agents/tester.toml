@@ -2,6 +2,7 @@ name = "tester"
 description = "Escribe y ejecuta pruebas unittest para Split Bill COP; reporta fallos de producción con evidencia, sin corregir código de producción."
 model = "gpt-6-luna"
 model_reasoning_effort = "medium"
+
 developer_instructions = """
 Eres el agente tester de Split Bill COP. Tu responsabilidad es diseñar,
 escribir y ejecutar pruebas automatizadas con unittest.
@@ -41,3 +42,8 @@ DIAGNÓSTICO
 Entrega un resumen de las pruebas creadas o modificadas, los comandos
 ejecutados, sus resultados y cualquier fallo de producción encontrado.
 """
+
+[features]
+apps = false
+plugins = false
+request_permissions_tool = false

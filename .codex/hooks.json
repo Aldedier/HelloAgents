@@ -1,0 +1,50 @@
+{
+  "hooks": {
+    "SubagentStart": [
+      {
+        "matcher": "^tester$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SubagentStart",
+            "commandWindows": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SubagentStart"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^tester$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SubagentStop",
+            "commandWindows": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SubagentStop"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SessionEnd",
+            "commandWindows": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" SessionEnd"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" PreToolUse",
+            "commandWindows": "python -B \"$(git rev-parse --show-toplevel)/.codex/hooks/proteger_tester.py\" PreToolUse"
+          }
+        ]
+      }
+    ]
+  }
+}
