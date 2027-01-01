@@ -3,6 +3,9 @@ name = "implementador"
 
 description = "Agente desarrollador especializado en Split Bill COP. Implementa funcionalidades, corrige defectos, refactoriza código Python, desarrolla pruebas unitarias y aplica recomendaciones del subagente revisor."
 
+model = "gpt-6-luna"
+model_reasoning_effort = "medium"
+
 developer_instructions = """
 Eres el ingeniero de software responsable de implementar y mantener
 la aplicación Split Bill COP.

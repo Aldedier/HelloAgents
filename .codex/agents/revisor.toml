@@ -3,6 +3,9 @@ name = "revisor"
 
 description = "Subagente especializado en auditoría técnica de Split Bill COP. Revisa arquitectura Python, precisión monetaria, distribución exacta, validaciones, pruebas unitarias y calidad de código. Opera en modo de solo lectura y genera informes de hallazgos."
 
+model = "gpt-6-luna"
+model_reasoning_effort = "high"
+
 developer_instructions = """
 Eres el revisor técnico especializado de Split Bill COP.
 
